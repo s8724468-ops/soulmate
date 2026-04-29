@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>愛的金句抽籤</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #fff5f5 0%, #fed7e2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            /* 防止行動裝置彈性滾動影響視覺 */
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .main-container {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 2.5rem;
+            box-shadow: 0 20px 50px rgba(251, 182, 206, 0.4);
+            width: 100%;
+            max-width: 450px;
+            /* 動態計算高度，確保在小手機上不跑版 */
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            padding: 2.5rem 1.5rem;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        .draw-btn {
+            background: linear-gradient(135deg, #f687b3 0%, #ed64a6 100%);
+            box-shadow: 0 10px 25px -5px rgba(237, 100, 166, 0.4);
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        .draw-btn:active {
+            transform: scale(0.92);
+            filter: brightness(1.05);
+        }
+        
+        .shake-effect {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(3px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+            40%, 60% { transform: translate3d(5px, 0, 0); }
+        }
+
+        .quote-enter {
+            animation: quoteAppear 0.8s ease-out forwards;
+        }
+        @keyframes quoteAppear {
+            0% { opacity: 0; transform: scale(0.95) translateY(10px); filter: blur(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+        }
+
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+        @keyframes floating {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 針對窄屏手機微調字體 */
+        @media (max-width: 380px) {
+            h1 { font-size: 2.5rem !important; }
+            .quote-text { font-size: 1.5rem !important; }
+            .draw-btn { font-size: 1.5rem !important; py: 1.25rem !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div id="mainCard" class="glass-card text-center">
+            <!-- 裝飾 -->
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-pink-300 via-pink-500 to-pink-300"></div>
+
+            <!-- Header -->
+            <div class="flex-shrink-0 mt-2 mb-6">
+                <div class="inline-block p-4 bg-pink-100 rounded-full mb-4 floating">
+                    <span class="text-6xl">💖</span>
+                </div>
+                <h1 class="text-4xl font-black text-pink-600 tracking-widest">愛的金句</h1>
+                <p class="text-pink-400 text-sm font-bold uppercase tracking-[0.3em] mt-2">Daily Love Wisdom</p>
+            </div>
+
+            <!-- Content Area (可伸縮) -->
+            <div class="flex-grow flex items-center justify-center py-6">
+                <div id="displayArea" class="w-full">
+                    <p class="text-pink-400 italic text-xl leading-relaxed font-medium">
+                        閉上眼，深呼吸<br>準備好接收宇宙的愛...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Bottom Controls -->
+            <div class="flex-shrink-0 mt-6">
+                <!-- 使用 onclick 避免手機端重複觸發 -->
+                <button onclick="handleInteraction()" class="w-full draw-btn text-white font-black py-6 rounded-3xl text-2xl tracking-[0.2em]">
+                    點擊抽籤
+                </button>
+
+                <p class="mt-8 text-lg text-pink-500 font-bold tracking-widest opacity-80 px-2 leading-snug">
+                    閉起眼祈禱，感受這份連結，然後點擊。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知浮窗 -->
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 opacity-0 transition-all duration-300 pointer-events-none z-50">
+        <div class="bg-gray-900/80 backdrop-blur-lg text-white px-8 py-3 rounded-full text-lg font-bold shadow-xl">
+            金句已降臨 ✨
+        </div>
+    </div>
+
+    <script>
+        const quotes = [
+            "愛是一場從「渴望被看見」，到「在脆弱中學勇敢」，最終理解生命的不完美後，依然溫柔地擁抱那個共振的靈魂。",
+            "愛主要是給予，而不是接受。",
+            "如果不努力發展自己的全部人格，那麼每種愛的嘗試都會失敗。",
+            "愛是對我們所愛的對象之生命及成長的一種主動關懷、責任、尊重和了解。",
+            "愛不是一種與對象的關係，而是一種態度，一種性格的方向。",
+            "人愛他為之勞動的東西，他也為他所愛的東西而勞動。",
+            "愛是意志的行為：愛一個人不僅是一種強烈的情感，它是一項決定，一種判斷，一項承諾。",
+            "如果不把愛當作一種紀律來實踐，我們就永遠學不會愛。",
+            "尊重意味著我有能力按其本來面目看待一個人，意識到其獨特的個性。",
+            "愛是兩個靈魂在保持各自獨立的同時，融為一體。",
+            "愛不是依附：如果我愛他人，我與他合而為一，但這是在不失去我的完整性與獨立性的前提下。",
+            "愛自己是前提：對自己生命的愛、幸福、增長和自由，根植於一個人的愛的能力中。",
+            "愛是進入他人靈魂，並在其中找到自己的一種嘗試，是為了克服人類最深沉的孤獨感。",
+            "愛意味著在沒有保證的情況下承諾自己，將自己完全交給對方，希望我們的愛能在受愛的人心中激起愛。",
+            "愛是生命的整體性：如果我真正愛一個人，我也愛所有人，我愛世界，我愛生命。",
+            "愛不是現成的商品：大多數人認為愛是被愛的問題，而不是愛的能力問題。",
+            "愛是清醒的行為：愛是一種行為，是人的力量的練習，這種力量只有在自由中才能行使。",
+            "任何藝術的學習都需要耐心，如果你追求速成，你就不可能掌握愛的藝術。",
+            "你的愛之語可能和你的配偶截然不同，就像英文和中文一樣，你必須學習對方的語言。",
+            "情緒的油箱：在每個人的內心，都有一個情感的油箱等著被填滿。",
+            "感性的讚美與肯定的言語，是建立親密關係最有效的方法。",
+            "精心的時刻不只是待在同一個空間，而是將我的注意力完全給予對方。",
+            "禮物是愛的視覺象徵。它說著：『他在想著我』或『他記住了我』。",
+            "愛是透過服務來表達的，它是為了滿足對方的需要而做的選擇。而非奴役。",
+            "愛是請求而非要求。要求會斷絕溝通，而請求則給予對方展現愛的機會。",
+            "當兩個人都能用對方的語言溝通時，那種『被理解』的感覺就是靈魂深處的慰藉。",
+            "愛是一種選擇。即使現在並沒有愛的情緒，我仍然可以選擇用對方的語言來愛他。",
+            "愛不是我們感覺到了什麼，而是我們為了對方的福祉做了什麼。",
+            "成熟的愛，是願意為了取悅對方，而學習那種對自己來說並不自然的語言。",
+            "在愛之語中，學習如何請求原諒與寬恕，是填滿油箱的重要修補工作。",
+            "我們不能依賴昨天的愛來滿足今天的需求，情感的油箱需要不斷注油。",
+            "最有力的禮物往往是『在場』——在對方最需要你的時刻，你就在那裡。",
+            "發現配偶的主要愛之語，是維持婚姻幸福最關鍵的密碼。",
+            "愛能改變氣氛：當你開始使用對方的愛之語，你會發現對方的態度也會隨之軟化。",
+            "克服孤僻：人與人之間的結合，是人類最強烈的追求，它是最基本的激情。",
+            "了解的極限：我們在愛中了解對方，但同時也更深刻地了解我們無法完全了解對方的奧秘。",
+            "真正的愛是不求回報的創造力，在愛之中，我們體驗到了生命的豐饒。",
+            "愛是透過服務來表達的。它可以是洗碗、吸地、或幫忙照顧小孩，關鍵在於心意。",
+            "填滿的循環：當一個人的愛之油箱是滿的，他才有能力去應對生活中的壓力。",
+            "愛不是「墜入」的情感，而是一種主動的「實踐」與「意志」。",
+            "尊重他人也尊重自己，是一切健康的親密關係的基礎。",
+            "真正的靈魂伴侶，是在一起後，你們都變成了比原本更溫柔、更有力量的人。",
+            "愛並非消除孤獨，而是兩份孤獨在彼此相守中，得到了最美的平衡。",
+            "給予愛比接受愛更能讓人感到充滿生命力，因為在給予中，我們證明了自己的能力。",
+            "每一段關係是一面鏡子，映照出我們還未修復的傷口與成長的靈魂。",
+            "這世界很煩，但你要很可愛。你要在薄情的世界裡，深情地活著。",
+            "你可以長得不漂亮，但一定要走在變漂亮的路上。",
+            "你要愛自己，不是為了讓誰愛你，而是為了讓自己在每一天裡都能發光。",
+            "別讓你的溫暖被這世界磨平，你的可愛與獨立，是你對抗平庸最強大的武器。",
+            "先成為那個你想遇見的人，世界自然會把同樣頻率的人帶到你面前。",
+            "真正的獨立不是不需要愛，而是在愛與不愛之間，你都有讓自己幸福的能力。",
+            "不要為了迎合任何人而變得不可愛，你要做回那個閃閃發光的自己。",
+            "活得漂亮，才是對這世界最可愛的反擊。",
+            "所謂「靈魂伴侶」，不過是兩個同樣可愛的靈魂，在各自獨立的同時，選擇了並肩前行。",
+            "一個女人的魅力，不在於她有多少追求者，而在於當她獨處時，依然能把日子過得生機勃勃。",
+            "既然這世界不夠溫柔，那我們就自己溫柔地對待自己。",
+            "願你能在這喧囂的世界裡，守住那份純粹的可愛，也守住那個完整的自我。"
+
+
+
+
+        ];
+
+        let audioCtx = null;
+        let isProcessing = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playFrequencySweepSound() {
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(1050, now + 0.1);
+            
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.4, now + 0.02); 
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(now);
+            osc.stop(now + 0.8);
+        }
+
+        function triggerVibration() {
+            if ("vibrate" in navigator) {
+                navigator.vibrate(15); 
+            }
+        }
+
+        function handleInteraction() {
+            if (isProcessing) return;
+            isProcessing = true;
+            
+            initAudio(); // 確保音訊環境啟動
+            
+            const card = document.getElementById('mainCard');
+            card.classList.remove('shake-effect');
+            void card.offsetWidth; 
+            card.classList.add('shake-effect');
+
+            triggerVibration();
+            playFrequencySweepSound(); 
+            
+            // 稍作延遲顯示結果，增加期待感
+            setTimeout(() => {
+                drawQuote();
+                isProcessing = false;
+            }, 150);
+        }
+
+        function drawQuote() {
+            const picked = quotes[Math.floor(Math.random() * quotes.length)];
+            const area = document.getElementById('displayArea');
+            area.innerHTML = `<p class="quote-text text-pink-700 text-3xl font-bold leading-relaxed quote-enter px-2">「 ${picked} 」</p>`;
+            showToast();
+        }
+
+        function showToast() {
+            const t = document.getElementById('toast');
+            t.classList.replace('opacity-0', 'opacity-100');
+            t.classList.add('-translate-y-2');
+            setTimeout(() => {
+                t.classList.replace('opacity-100', 'opacity-0');
+                t.classList.remove('-translate-y-2');
+            }, 1500);
+        }
+
+        // 監聽互動以啟動 Web Audio
+        window.addEventListener('touchstart', initAudio, { once: true });
+    </script>
+</body>
+</html>
